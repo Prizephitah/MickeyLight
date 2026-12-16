@@ -31,6 +31,21 @@ Exposed to Home Assistant as a single multi-color `light` entity supporting:
 #### Endpoint 2 - Button Events On/Off Switch Client, `0x0000`
 Implements an `On/Off (0x0006)` **client** cluster that sends a `Toggle` command to the Zigbee coordinator whenever the button is pressed. ZHA surfaces this directly as a simple stateless `zha_event` (`endpoint_id: 2`, `cluster_id: 6`, `command: "toggle"`) with no multistate handling or custom ZHA quirks required.
 
+#### Endpoint 3 - Slow Twinkle Effect (`On/Off Output`, `0x0002`)
+Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** cluster (no custom ZHA quirks required).
+- **Behavior:** Randomizes **LED position** and **color** (random hue at `100%` saturation) while keeping **brightness fixed** to Endpoint 1's global `Level Control` brightness.
+- **Sane defaults:** `30 FPS` render loop (`33 ms`), seeded with random colors on start, updating **1 random pixel every `250 ms`** (`4 pixels/s`).
+
+#### Endpoint 4 - Rainbow Chase Effect (`On/Off Output`, `0x0002`)
+Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** cluster (no custom ZHA quirks required).
+- **Behavior:** Continuously shifts a full rainbow gradient across all pixels at `100%` saturation, scaled by Endpoint 1's global `Level Control` brightness.
+- **Sane defaults:** `30 FPS` render loop (`33 ms`), `360°` hue spread across the strip (`360° / N` pixels, e.g., `9°/pixel` at 40 LEDs), advancing at **`30°/s`** (`12 s` per full cycle).
+
+#### Effect & Light Interaction
+- Endpoint 1 acts as master power and global brightness for all modes; turning on Endpoint 3 or Endpoint 4 while Endpoint 1 is off also turns Endpoint 1 on.
+- Effects are mutually exclusive: enabling one effect switch automatically turns the other off and reports the state change to ZHA. Turning both off returns the light to solid color mode.
+- Both effect states (`On/Off`) are persisted for power-loss recovery (defaulting to `OFF` / solid 2700 K on initial boot).
+
 ## Firmware & Toolchain
 - **SDK:** Nordic **nRF Connect SDK** (Zephyr RTOS + ZBOSS Zigbee stack) via VS Code (`xiao_ble/nrf52840` target).
 - **Bootloader:** Preserve the XIAO UF2 bootloader flash layout (`0x27000` app offset via `pm_static`) if UF2 drag-and-drop flashing is used.
