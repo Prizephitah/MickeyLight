@@ -5,7 +5,7 @@ This project is about building a Zigbee smart light around the Seeed Studio XIAO
 ## Functionality
 
 ### Power & Startup Behavior
-- The light is powered via a mounted USB-C socket (`usb_socket`) requesting 5 V (via 5.1 kΩ `Rd` pull-downs on CC1/CC2).
+- The light is powered via a mounted USB-C socket (`usb_socket`) requesting 5 V (via 5.1 kΩ `Rd` pull-downs on CC1/CC2; 4.7 kΩ with 1% tolerance is fine if 5.1 kΩ is unavailable).
 - **Power Warning:** Never supply power to the mounted `usb_socket` and the XIAO's onboard USB-C port at the same time. The XIAO's `5V` pin is wired directly to its onboard USB-C `VBUS` without a blocking diode, so powering both simultaneously will back-feed 5 V into the host/charger.
 - **Power Budget:** The exact WS2812B LED count is not finalized yet (provisional: 40 pixels in [netlist.yaml](netlist.yaml)). The required 5 V PSU current rating will be specified once the final LED count is confirmed (budget ~60 mA per pixel at full white, plus ~100 mA for the MCU/radio).
 - **Initial Default & Power-Loss Recovery:** On first boot / factory default (with no saved state), the light turns on in warm white (**2700 K**, approximated via RGB). After a state has been set, power-loss recovery restores the **last defined light setting** (On/Off, brightness, and color).

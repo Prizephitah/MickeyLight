@@ -15,10 +15,10 @@ components:
         channels: 4
     r1:
         type: resistor
-        ohms: 5.1k
+        ohms: 5.1k # 4.7k (1% tolerance) is an acceptable fallback if 5.1k is unavailable
     r2:
         type: resistor
-        ohms: 5.1k
+        ohms: 5.1k # 4.7k (1% tolerance) is an acceptable fallback if 5.1k is unavailable
     c1:
         type: capacitor
         farads: 1000u
