@@ -1,13 +1,13 @@
 components:
     mcu:
         type: nrf52840
-        variant: "Seed Studio XIAO nRF52840"
+        variant: "Seeed Studio XIAO nRF52840"
     led_strip:
         type: ws2812b
-        pixels: 40
+        pixels: 40 # Provisional; exact LED count TBD
     button:
         type: momentary_switch
-        pull: internal_pulldown
+        pull: internal_pullup
     usb_socket:
         type: c
         pins: [VCC, GND, D+, D-, CC1, CC2]
@@ -19,16 +19,21 @@ components:
     r2:
         type: resistor
         ohms: 5.1k
+    c1:
+        type: capacitor
+        farads: 1000u
+        voltage: 10V
+        polarized: true
 
 nets:
     - name: "5V_RAIL"
-      nodes: [usb_socket.VCC, mcu.VBUS, led_strip.5V, level_switcher.HV]
-    - name: "3_3V_RAIL"
-      nodes: [mcu.3_3V, level_switcher.LV, button.PIN2]
+      nodes: [usb_socket.VCC, mcu.5V, led_strip.5V, level_switcher.HV, c1.POS]
+    - name: "3V3_RAIL"
+      nodes: [mcu.3V3, level_switcher.LV]
     - name: "GND"
-      nodes: [usb_socket.GND, mcu.GND, led_strip.GND, level_switcher.GND, r1.PIN2, r2.PIN1]
+      nodes: [usb_socket.GND, mcu.GND, led_strip.GND, level_switcher.GND, button.PIN2, r1.PIN2, r2.PIN2, c1.NEG]
     - name: "LED_DATA"
-      nodes: [mcu.D0, level_switcher.LV1]
+      nodes: [mcu.D4, level_switcher.LV1]
     - name: "LED_DATA_HV"
       nodes: [level_switcher.HV1, led_strip.DIN]
     - name: "BTN_INPUT"
@@ -37,3 +42,7 @@ nets:
       nodes: [usb_socket.CC1, r1.PIN1]
     - name: "USBC_CC2"
       nodes: [usb_socket.CC2, r2.PIN1]
+
+not_connected:
+    - usb_socket.D+
+    - usb_socket.D-
