@@ -53,3 +53,5 @@ Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** clus
 
 ## Hardware Specification
 The components and connections are defined in [netlist.yaml](netlist.yaml).
+
+![Hardware Wiring Diagram](img/wiring-diagram.png)
