@@ -1,0 +1,16 @@
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    volumes:
+      - .:/workspace/app
+      - mickeylight-ncs:/opt/ncs
+    working_dir: /workspace/app
+    environment:
+      - ZEPHYR_BASE=/opt/ncs/zephyr
+      - ZEPHYR_SDK_INSTALL_DIR=/opt/ncs/zephyr-sdk
+      - VIRTUAL_ENV=/opt/ncs/.venv
+
+volumes:
+  mickeylight-ncs:

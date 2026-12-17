@@ -1,0 +1,7 @@
+.git
+build/
+twister-out*/
+img/
+*.uf2
+*.hex
+*.bin
