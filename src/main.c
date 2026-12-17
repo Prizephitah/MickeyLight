@@ -5,6 +5,7 @@
 #include "led_hw.h"
 #include "light_state.h"
 #include "nvs_store.h"
+#include "zigbee_app.h"
 
 LOG_MODULE_REGISTER(mickey_light, LOG_LEVEL_INF);
 
@@ -53,6 +54,8 @@ static void on_button_event(enum button_event evt, void *user_data)
 		k_mutex_lock(&state_lock, K_FOREVER);
 		light_state_toggle(&app_state);
 		k_mutex_unlock(&state_lock);
+		zigbee_app_sync_state();
+		zigbee_app_send_button_toggle();
 		break;
 
 	case BUTTON_EVENT_PAIRING:
@@ -61,7 +64,8 @@ static void on_button_event(enum button_event evt, void *user_data)
 		light_state_set_status(&app_state, LED_STATUS_PAIRING);
 		k_mutex_unlock(&state_lock);
 		led_hw_trigger_render();
-		(void)k_work_reschedule(&status_clear_work, K_SECONDS(10));
+		zigbee_app_start_pairing();
+		(void)k_work_reschedule(&status_clear_work, K_SECONDS(180));
 		break;
 
 	case BUTTON_EVENT_FACTORY_RESET:
@@ -72,6 +76,8 @@ static void on_button_event(enum button_event evt, void *user_data)
 		light_state_set_status(&app_state, LED_STATUS_FACTORY_RESET);
 		k_mutex_unlock(&state_lock);
 		led_hw_trigger_render();
+		zigbee_app_sync_state();
+		zigbee_app_factory_reset();
 		(void)k_work_reschedule(&status_clear_work, K_SECONDS(2));
 		break;
 
@@ -113,6 +119,12 @@ int main(void)
 	err = button_hw_init(on_button_event, NULL);
 	if (err != 0) {
 		LOG_ERR("Button hardware init failed (%d)", err);
+		return err;
+	}
+
+	err = zigbee_app_init(&app_state, &state_lock);
+	if (err != 0) {
+		LOG_ERR("Zigbee init failed (%d)", err);
 		return err;
 	}
 

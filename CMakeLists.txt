@@ -11,6 +11,8 @@ target_sources(app PRIVATE
     src/nvs_store.c
     src/led_hw.c
     src/button_hw.c
+    src/zigbee_adapter.c
+    src/zigbee_app.c
 )
 
-target_include_directories(app PRIVATE src)
+target_include_directories(app PRIVATE src include)
