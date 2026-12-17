@@ -1,0 +1,33 @@
+source "Kconfig.zephyr"
+
+menu "Mickey Light"
+
+config MICKEYLIGHT_LED_COUNT
+    int "Number of WS2812B LEDs"
+    default 40
+    range 1 256
+    help
+      Number of addressable WS2812B pixels in the strip.
+
+config MICKEYLIGHT_FPS
+    int "LED animation frame rate (FPS)"
+    default 30
+    range 1 120
+    help
+      Target refresh rate for LED strip rendering and effects.
+
+config MICKEYLIGHT_TWINKLE_INTERVAL_MS
+    int "Slow Twinkle pixel update interval (ms)"
+    default 250
+    range 20 5000
+    help
+      Interval in milliseconds between updating a random pixel color during Slow Twinkle.
+
+config MICKEYLIGHT_RAINBOW_SPEED_DPS
+    int "Rainbow Chase speed (degrees per second)"
+    default 30
+    range 1 360
+    help
+      Hue advancement speed in degrees per second for Rainbow Chase.
+
+endmenu

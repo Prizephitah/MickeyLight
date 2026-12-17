@@ -47,9 +47,33 @@ Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** clus
 - Both effect states (`On/Off`) are persisted for power-loss recovery (defaulting to `OFF` / solid 2700 K on initial boot).
 
 ## Firmware & Toolchain
-- **SDK:** Nordic **nRF Connect SDK** (Zephyr RTOS + ZBOSS Zigbee stack) via VS Code (`xiao_ble/nrf52840` target).
-- **Bootloader:** Preserve the XIAO UF2 bootloader flash layout (`0x27000` app offset via `pm_static`) if UF2 drag-and-drop flashing is used.
-- **LED Driver:** Use a DMA-backed Zephyr `ws2812` driver (e.g., `I2S`, `SPI`, or `PWM+EasyDMA` on `D4` / `P0.04`) rather than CPU bit-banging so 802.15.4 / Zigbee radio timing is never disrupted.
+- **SDK:** Nordic **nRF Connect SDK** (Zephyr RTOS + ZBOSS Zigbee R23 add-on), containerized via [Dockerfile](docker/Dockerfile) and [docker-compose.yml](docker-compose.yml).
+- **Bootloader:** Preserves the factory Seeed Studio XIAO UF2 bootloader (`0x00000–0x27000` reserved + `0xf4000–0x100000` UF2 bootloader, configured in [boards/xiao_ble_nrf52840.overlay](boards/xiao_ble_nrf52840.overlay) alongside NVS and ZBOSS NVRAM partitions).
+- **LED Driver:** Uses Zephyr's DMA-backed `worldsemi,ws2812-spi` driver on `SPI3` (`D4` / `P0.04`) rather than CPU bit-banging so 802.15.4 / Zigbee radio timing is never disrupted.
+
+### Building & Testing
+One-time container setup:
+```bash
+docker compose build
+docker compose run --rm dev bash /workspace/app/docker/init-ncs.sh
+```
+
+Run unit tests (`Ztest` on `native_sim`) and build firmware (`zephyr.uf2`):
+```bash
+docker compose run --rm dev west twister -T tests -p native_sim -v --inline-logs
+docker compose run --rm dev west build --no-sysbuild -b xiao_ble/nrf52840 -p always
+```
+
+### Flashing via Factory UF2 Bootloader
+> **Warning:** Before plugging a USB-C cable into the XIAO's onboard port, **disconnect power from the mounted `usb_socket`** to avoid back-feeding 5 V into your computer.
+
+1. Build the firmware so `build/zephyr/zephyr.uf2` is generated.
+2. Disconnect the light's external `usb_socket` power cable.
+3. Connect your computer directly to the **XIAO nRF52840's onboard USB-C port**.
+4. **Double-tap the tiny `RST` button** on the XIAO (next to its USB-C port). The board will mount as a USB mass-storage drive (typically named `XIAO-SENSE` or `NRF52BOOT`).
+5. Drag and drop (copy) `build/zephyr/zephyr.uf2` onto that USB drive.
+6. The XIAO flashes automatically, ejects the drive, and reboots into Mickey Light firmware.
+7. Unplug the XIAO USB-C cable before reconnecting power to the mounted `usb_socket`.
 
 ## Hardware Specification
 The components and connections are defined in [netlist.yaml](netlist.yaml).

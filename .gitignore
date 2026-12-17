@@ -1,0 +1,15 @@
+# Zephyr / nRF Connect SDK build & test outputs
+build/
+build_*/
+twister-out*/
+
+# Compiled firmware binaries
+*.uf2
+*.hex
+*.bin
+*.elf
+*.map
+
+# OS / editor noise
+.DS_Store
+Thumbs.db

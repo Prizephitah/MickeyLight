@@ -1,0 +1,9 @@
+common:
+  tags:
+    - mickey_light
+tests:
+  mickey_light.unit:
+    platform_allow:
+      - native_sim
+    integration_platforms:
+      - native_sim
