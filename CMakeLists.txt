@@ -8,6 +8,9 @@ target_sources(app PRIVATE
     src/led_effects.c
     src/light_state.c
     src/button_logic.c
+    src/nvs_store.c
+    src/led_hw.c
+    src/button_hw.c
 )
 
 target_include_directories(app PRIVATE src)
