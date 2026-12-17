@@ -9,7 +9,9 @@ target_include_directories(app PRIVATE
 target_sources(app PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/color_math.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../src/led_effects.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src/light_state.c
     src/test_smoke.c
     src/test_color_math.c
     src/test_led_effects.c
+    src/test_light_state.c
 )
