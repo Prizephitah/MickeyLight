@@ -7,6 +7,7 @@ target_sources(app PRIVATE
     src/color_math.c
     src/led_effects.c
     src/light_state.c
+    src/button_logic.c
 )
 
 target_include_directories(app PRIVATE src)
