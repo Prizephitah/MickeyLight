@@ -1,6 +1,7 @@
 # Zephyr / nRF Connect SDK build & test outputs
 build/
 build_*/
+dist/
 twister-out*/
 
 # Compiled firmware binaries

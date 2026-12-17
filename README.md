@@ -58,7 +58,7 @@ docker compose build
 docker compose run --rm dev bash /workspace/app/docker/init-ncs.sh
 ```
 
-Run unit tests (`Ztest` on `native_sim`) and build firmware (`zephyr.uf2`):
+Run unit tests (`Ztest` on `native_sim`) and build firmware (`dist/mickey_light.uf2`):
 ```bash
 docker compose run --rm dev west twister -T tests -p native_sim -v --inline-logs
 docker compose run --rm dev west build --no-sysbuild -b xiao_ble/nrf52840 -p always
@@ -67,13 +67,27 @@ docker compose run --rm dev west build --no-sysbuild -b xiao_ble/nrf52840 -p alw
 ### Flashing via Factory UF2 Bootloader
 > **Warning:** Before plugging a USB-C cable into the XIAO's onboard port, **disconnect power from the mounted `usb_socket`** to avoid back-feeding 5 V into your computer.
 
-1. Build the firmware so `build/zephyr/zephyr.uf2` is generated.
+1. Build the firmware so `dist/mickey_light.uf2` is generated.
 2. Disconnect the light's external `usb_socket` power cable.
 3. Connect your computer directly to the **XIAO nRF52840's onboard USB-C port**.
 4. **Double-tap the tiny `RST` button** on the XIAO (next to its USB-C port). The board will mount as a USB mass-storage drive (typically named `XIAO-SENSE` or `NRF52BOOT`).
-5. Drag and drop (copy) `build/zephyr/zephyr.uf2` onto that USB drive.
+5. Drag and drop (copy) `dist/mickey_light.uf2` onto that USB drive.
 6. The XIAO flashes automatically, ejects the drive, and reboots into Mickey Light firmware.
 7. Unplug the XIAO USB-C cable before reconnecting power to the mounted `usb_socket`.
+
+### Manual Hardware & ZHA Verification
+1. Power the light through the mounted `usb_socket` (with the XIAO onboard USB-C unplugged) and verify it turns on in warm white (`2700 K`) without flickering.
+2. Press and hold the button for **5 s** → verify the LED strip pulses blue for pairing, then adopt the device in Home Assistant ZHA (**Settings → Devices & Services → ZHA → Add Device**) and confirm it joins as a **Router**.
+3. Verify the ZHA `light` entity (Endpoint 1):
+   - Toggle On/Off, adjust brightness, change RGB color and Kelvin color temperature (`2700 K–6500 K`), and trigger **Identify** (white blink).
+4. Verify the physical button:
+   - Short press toggles the light locally, immediately updates the `light` state in ZHA, and emits a `zha_event` (`endpoint_id: 2`, `cluster_id: 6`, `command: "toggle"`).
+5. Verify the effect `switch` entities (Endpoints 3 & 4):
+   - **Slow Twinkle:** randomizes pixel position and color while keeping all lit pixels at the global brightness level.
+   - **Rainbow Chase:** smoothly shifts the rainbow across the strip scaled by global brightness.
+   - Confirm mutual exclusivity (enabling one turns the other off) and auto-power-on when enabled while the light is off.
+6. Verify power-loss recovery: set a custom color/brightness (or effect), unplug `usb_socket` for a few seconds, reconnect power, and confirm the last setting is restored.
+7. Press and hold the button for **10 s** → verify the red factory-reset flash sequence and confirm the device resets to `2700 K` default and leaves the Zigbee network.
 
 ## Hardware Specification
 The components and connections are defined in [netlist.yaml](netlist.yaml).
