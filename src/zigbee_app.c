@@ -1,5 +1,7 @@
 #include "zigbee_app.h"
 
+#include <string.h>
+
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
 
@@ -25,6 +27,10 @@
 #endif
 
 LOG_MODULE_REGISTER(zigbee_app, LOG_LEVEL_INF);
+
+#ifndef MICKEYLIGHT_SW_VER_STR
+#define MICKEYLIGHT_SW_VER_STR "dev-unknown"
+#endif
 
 #define BASIC_APP_VERSION   1
 #define BASIC_STACK_VERSION 10
@@ -323,6 +329,14 @@ static void init_clusters_attrs(void)
 	ZB_ZCL_SET_STRING_VAL(dev_ctx.basic.location_id, BASIC_LOCATION_DESC,
 			      ZB_ZCL_STRING_CONST_SIZE(BASIC_LOCATION_DESC));
 	dev_ctx.basic.ph_env = ZB_ZCL_BASIC_ENV_UNSPECIFIED;
+
+	size_t sw_ver_len = strlen(MICKEYLIGHT_SW_VER_STR);
+	size_t sw_ver_max = sizeof(dev_ctx.basic.sw_ver) - 1U;
+	if (sw_ver_len > sw_ver_max) {
+		sw_ver_len = sw_ver_max;
+	}
+	ZB_ZCL_SET_STRING_VAL(dev_ctx.basic.sw_ver, MICKEYLIGHT_SW_VER_STR,
+			      (zb_uint8_t)sw_ver_len);
 
 	struct zigbee_attr_snapshot snap = {0};
 

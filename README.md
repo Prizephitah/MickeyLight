@@ -54,12 +54,12 @@ Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** clus
 ### Building & Testing
 Using `make` (recommended on Linux/WSL):
 ```bash
-make setup        # One-time container build + NCS/Zigbee workspace init
-make test         # Run Ztest unit tests on native_sim
-make build        # Incremental firmware build -> dist/mickey_light.uf2
-make clean-build  # Pristine firmware build (-p always) -> dist/mickey_light.uf2
-make all          # Run unit tests then build firmware
-make clean        # Remove build/, dist/, and twister-out* artifacts
+make setup                       # One-time container build + NCS/Zigbee workspace init
+make test                        # Run Ztest unit tests on native_sim
+make build                       # Incremental firmware build -> dist/mickey_light_<ver>.uf2
+make clean-build [VERSION=x.y.z] # Pristine build (defaults to dev-YYMMDDHHmmss) -> dist/mickey_light_<ver>.uf2
+make all                         # Run unit tests then build firmware
+make clean                       # Remove build/, dist/, and twister-out* artifacts
 ```
 
 Or directly via `docker compose`:
@@ -73,11 +73,11 @@ docker compose run --rm dev west build --no-sysbuild -b xiao_ble/nrf52840 -p alw
 ### Flashing via Factory UF2 Bootloader
 > **Warning:** Before plugging a USB-C cable into the XIAO's onboard port, **disconnect power from the mounted `usb_socket`** to avoid back-feeding 5 V into your computer.
 
-1. Build the firmware so `dist/mickey_light.uf2` is generated.
+1. Build the firmware (for example `make clean-build VERSION=0.1.0` or `make clean-build`) so `dist/mickey_light_<version>.uf2` is generated (`dev-YYMMDDHHmmss` when `VERSION` is omitted).
 2. Disconnect the light's external `usb_socket` power cable.
 3. Connect your computer directly to the **XIAO nRF52840's onboard USB-C port**.
 4. **Double-tap the tiny `RST` button** on the XIAO (next to its USB-C port). The board will mount as a USB mass-storage drive (typically named `XIAO-SENSE` or `NRF52BOOT`).
-5. Drag and drop (copy) `dist/mickey_light.uf2` onto that USB drive.
+5. Drag and drop (copy) `dist/mickey_light_<version>.uf2` onto that USB drive.
 6. The XIAO flashes automatically, ejects the drive, and reboots into Mickey Light firmware.
 7. Unplug the XIAO USB-C cable before reconnecting power to the mounted `usb_socket`.
 

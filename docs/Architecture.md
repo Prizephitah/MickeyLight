@@ -54,7 +54,7 @@ flowchart LR
 
 | Path | Purpose |
 | :--- | :--- |
-| [CMakeLists.txt](../CMakeLists.txt) | Application CMake build; copies `build/zephyr/mickey_light.uf2` to `dist/mickey_light.uf2` via `copy_uf2_to_dist`. |
+| [CMakeLists.txt](../CMakeLists.txt) | Application CMake build; injects `MICKEYLIGHT_VERSION_STR` / `MICKEYLIGHT_SW_VER_STR` and copies `build/zephyr/mickey_light.uf2` to `dist/mickey_light_<version>.uf2` via `copy_uf2_to_dist`. |
 | [Kconfig](../Kconfig) | Project configuration defaults (`MICKEYLIGHT_LED_COUNT=40`, `FPS=30`, `TWINKLE_INTERVAL_MS=250`, `RAINBOW_SPEED_DPS=30`). |
 | [prj.conf](../prj.conf) | Enables `CONFIG_KERNEL_BIN_NAME="mickey_light"`, SPI WS2812B driver, NVS settings, and ZBOSS Zigbee 3.0 Router. |
 | [boards/xiao_ble_nrf52840.overlay](../boards/xiao_ble_nrf52840.overlay) | Pin muxing (`D4` SPI3 MOSI, `D1` active-low pull-up button), `worldsemi,ws2812-spi` timing, and flash partitions. |
@@ -62,7 +62,7 @@ flowchart LR
 | [src/](../src) | Firmware source modules (pure logic + hardware/Zigbee glue). |
 | [tests/](../tests) | `Ztest` unit test suites targeting `native_sim` via `west twister`. |
 | [docker/](../docker) & [docker-compose.yml](../docker-compose.yml) | Unified Ubuntu 24.04 container + persistent `mickeylight-ncs` volume for `ncs-zigbee` (`v2.0.0`), Python `.venv`, and Zephyr SDK. |
-| [Makefile](../Makefile) | Standard shortcuts (`help`, `setup`, `test`, `build`, `clean-build`, `all`, `clean`, `shell`). |
+| [Makefile](../Makefile) | Standard shortcuts (`help`, `setup`, `test`, `build`, `clean-build [VERSION=x.y.z]`, `all`, `clean`, `shell`). |
 | [netlist.yaml](../netlist.yaml) & [img/wiring-diagram.png](../img/wiring-diagram.png) | Hardware netlist specification and schematic diagram. |
 
 ---
@@ -82,7 +82,8 @@ flowchart LR
   - `0xeb000–0xec000` (`4 KB`): `zboss_product_config`
   - `0xec000–0xf4000` (`32 KB`): `zboss_nvram` (Zigbee network/binding state)
   - `0xf4000–0x100000` (`48 KB`): `boot_partition` (factory UF2 bootloader, read-only)
-- **Why:** Allows USB-C drag-and-drop flashing (`dist/mickey_light.uf2`) from any OS without an external J-Link/SWD probe, while giving `ncs-zigbee` the mandatory `zboss_nvram` and `zboss_product_config` partitions required when Partition Manager is disabled.
+- **Why:** Allows USB-C drag-and-drop flashing (`dist/mickey_light_<version>.uf2`) from any OS without an external J-Link/SWD probe, while giving `ncs-zigbee` the mandatory `zboss_nvram` and `zboss_product_config` partitions required when Partition Manager is disabled.
+- **Versioning (`VERSION` / `dev-YYMMDDHHmmss`):** `make clean-build VERSION=0.1.0` injects SemVer into the UF2 filename, startup log, and ZCL Basic `sw_ver`. When `VERSION` is omitted, `Makefile` generates a compact local-time `dev-YYMMDDHHmmss` tag (16 chars exact, fitting ZBOSS's `sw_ver[17]` buffer) and `clean-build` preserves prior files in `dist/` (overwriting only exact filename matches).
 
 ### 3.3 Hardware Pinning & DMA LED Driving
 - **Decision:** Drive WS2812B LEDs via `&spi3` (`worldsemi,ws2812-spi` at `4 MHz`, `spi-one-frame = 0x70`, `spi-zero-frame = 0x40`) on **`D4` (`P0.04`)**, and wire the button active-low with `internal_pullup` on **`D1` (`P0.03`)**.

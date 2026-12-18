@@ -7,6 +7,10 @@
 #include "nvs_store.h"
 #include "zigbee_app.h"
 
+#ifndef MICKEYLIGHT_VERSION_STR
+#define MICKEYLIGHT_VERSION_STR "dev-unknown"
+#endif
+
 LOG_MODULE_REGISTER(mickey_light, LOG_LEVEL_INF);
 
 static struct light_state_ctx app_state;
@@ -89,7 +93,8 @@ static void on_button_event(enum button_event evt, void *user_data)
 
 int main(void)
 {
-	LOG_INF("Mickey Light starting (LEDs=%d)", CONFIG_MICKEYLIGHT_LED_COUNT);
+	LOG_INF("Mickey Light %s starting (LEDs=%d)",
+		MICKEYLIGHT_VERSION_STR, CONFIG_MICKEYLIGHT_LED_COUNT);
 
 	k_mutex_init(&state_lock);
 	k_work_init_delayable(&status_clear_work, status_clear_handler);
