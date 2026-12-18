@@ -52,14 +52,20 @@ Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** clus
 - **LED Driver:** Uses Zephyr's DMA-backed `worldsemi,ws2812-spi` driver on `SPI3` (`D4` / `P0.04`) rather than CPU bit-banging so 802.15.4 / Zigbee radio timing is never disrupted.
 
 ### Building & Testing
-One-time container setup:
+Using `make` (recommended on Linux/WSL):
+```bash
+make setup        # One-time container build + NCS/Zigbee workspace init
+make test         # Run Ztest unit tests on native_sim
+make build        # Incremental firmware build -> dist/mickey_light.uf2
+make clean-build  # Pristine firmware build (-p always) -> dist/mickey_light.uf2
+make all          # Run unit tests then build firmware
+make clean        # Remove build/, dist/, and twister-out* artifacts
+```
+
+Or directly via `docker compose`:
 ```bash
 docker compose build
 docker compose run --rm dev bash /workspace/app/docker/init-ncs.sh
-```
-
-Run unit tests (`Ztest` on `native_sim`) and build firmware (`dist/mickey_light.uf2`):
-```bash
 docker compose run --rm dev west twister -T tests -p native_sim -v --inline-logs
 docker compose run --rm dev west build --no-sysbuild -b xiao_ble/nrf52840 -p always
 ```
