@@ -475,12 +475,16 @@ void zboss_signal_handler(zb_cb_param_t param)
 {
 	zb_zdo_app_signal_hdr_t *sg_p = NULL;
 	zb_zdo_app_signal_type_t sig = zb_get_app_signal(param, &sg_p);
+	zb_ret_t status = ZB_GET_APP_SIGNAL_STATUS(param);
 
 	switch (sig) {
 	case ZB_BDB_SIGNAL_DEVICE_FIRST_START:
 	case ZB_BDB_SIGNAL_DEVICE_REBOOT:
 	case ZB_BDB_SIGNAL_STEERING:
-		if (ZB_GET_APP_SIGNAL_STATUS(param) == 0 && g_state != NULL && g_state_lock != NULL) {
+		LOG_INF("Zigbee signal %d status=%d joined=%d ch=%u",
+			(int)sig, (int)status, (int)ZB_JOINED(),
+			(unsigned int)zb_get_current_channel());
+		if (status == RET_OK && g_state != NULL && g_state_lock != NULL) {
 			k_mutex_lock(g_state_lock, K_FOREVER);
 			if (g_state->status == LED_STATUS_PAIRING) {
 				light_state_set_status(g_state, LED_STATUS_NONE);
@@ -488,6 +492,9 @@ void zboss_signal_handler(zb_cb_param_t param)
 			k_mutex_unlock(g_state_lock);
 			led_hw_trigger_render();
 		}
+		break;
+	case ZB_ZDO_SIGNAL_LEAVE:
+		LOG_WRN("Zigbee left network (status=%d)", (int)status);
 		break;
 	default:
 		break;
@@ -533,7 +540,9 @@ static void send_toggle_cb(zb_cb_param_t param)
 static void start_pairing_cb(zb_cb_param_t param)
 {
 	ZVUNUSED(param);
-	(void)bdb_start_top_level_commissioning(ZB_BDB_NETWORK_STEERING);
+	zb_bool_t started = bdb_start_top_level_commissioning(ZB_BDB_NETWORK_STEERING);
+	LOG_INF("Zigbee network steering requested (started=%d, joined=%d, ch=%u)",
+		(int)started, (int)ZB_JOINED(), (unsigned int)zb_get_current_channel());
 }
 
 int zigbee_app_init(struct light_state_ctx *state, struct k_mutex *state_lock)
