@@ -38,13 +38,11 @@ static void render_status_overlay(enum led_status_overlay status,
 {
 	switch (status) {
 	case LED_STATUS_PAIRING: {
-		/* 1000 ms smooth blue breathing triangle wave */
-		uint32_t phase = now_ms % 1000U;
-		uint32_t ramp = (phase < 500U) ? phase : (1000U - phase);
-		uint8_t blue = (uint8_t)((ramp * 255U) / 500U);
-		if (blue < 16U) {
-			blue = 16U;
-		}
+		/* 2000 ms smooth gamma-curved blue breathe (1000 ms up, 1000 ms down) */
+		uint32_t phase = now_ms % 2000U;
+		uint32_t ramp = (phase < 1000U) ? phase : (2000U - phase);
+		uint32_t curved = (ramp * ramp * 251U + 500000U) / 1000000U;
+		uint8_t blue = (uint8_t)(4U + curved);
 		fill_solid(out_pixels, count, (struct rgb8){0U, 0U, blue});
 		break;
 	}

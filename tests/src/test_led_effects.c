@@ -160,11 +160,24 @@ ZTEST(led_effects_suite, test_status_overlays_and_bounds)
 		.status = LED_STATUS_PAIRING,
 	};
 
-	/* Pairing pulses blue even when light is off */
+	/* Pairing breathes smoothly over a 2000 ms gamma-curved cycle even when light is off */
+	led_effects_render(&ctx, &params, 0U, buf, 40U);
+	zassert_equal(buf[0].r, 0U);
+	zassert_equal(buf[0].g, 0U);
+	zassert_equal(buf[0].b, 4U);
+
 	led_effects_render(&ctx, &params, 500U, buf, 40U);
 	zassert_equal(buf[0].r, 0U);
 	zassert_equal(buf[0].g, 0U);
+	zassert_equal(buf[0].b, 67U);
+
+	led_effects_render(&ctx, &params, 1000U, buf, 40U);
+	zassert_equal(buf[0].r, 0U);
+	zassert_equal(buf[0].g, 0U);
 	zassert_equal(buf[0].b, 255U);
+
+	led_effects_render(&ctx, &params, 1500U, buf, 40U);
+	zassert_equal(buf[0].b, 67U);
 
 	/* Factory reset flashes red */
 	params.status = LED_STATUS_FACTORY_RESET;
