@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-26
+
+First hardware-verified release on Seeed Studio XIAO nRF52840 with Home Assistant ZHA, fixing Zigbee multi-channel discovery, WS2812B signal stability, linear color calibration, and animation pacing.
+
+### Changed
+- **Slow Twinkle Effect:** Reworked to trigger a **1–3 LED wave every `2000 ms`**, smoothly breathing each selected pixel down (`800 ms`), swapping to a new random hue at the dark trough, and breathing back up (`800 ms`) with a quadratic gamma curve scaled to Endpoint 1 brightness.
+- **Rainbow Chase Effect:** Increased default speed 4× from `30°/s` to **`120°/s`** (`3 s` per full cycle) and widened `MICKEYLIGHT_RAINBOW_SPEED_DPS` range to `1–720`.
+- **ZHA Device Identity:** Updated ZCL Basic Cluster `mf_name` to `"Prizephitah"` and `model_id` to `"Mickey Light"`.
+- **Documentation & Tooling:** Updated [README.md](README.md) with measured addressable fairy-light current draw (`~0.2 W` idle, `~1.9 W` peak on 10 LEDs at `6500 K` 100%, `~40 mA`/pixel + `50 mA` MCU budget), updated [docs/Architecture.md](docs/Architecture.md) for `I2S0` and linear RGB output, and ignored `.agents/` in `.gitignore`.
+
+### Fixed
+- **Zigbee Discovery on Non-Channel-16 Networks:** Enabled `CONFIG_ZIGBEE_CHANNEL_SELECTION_MODE_MULTI=y` (scanning channels 11–26 instead of Channel 16 only), aligned `CONFIG_ZIGBEE_SCENES_ENDPOINT=1`, and added BDB commissioning signal/channel logs in `src/zigbee_app.c`.
+- **WS2812B Signal Stability & Lingering Green First LED:** Switched the LED strip driver from `SPI3` (`worldsemi,ws2812-spi`) to `I2S0` (`worldsemi,ws2812-i2s`, exact `800 kHz` / `1.25 µs` timing with `500 µs` DMA reset padding on `D4` / `P0.04`) and disabled `xiao_ble`'s default `i2c1` node contending for `P0.04`. Eliminates LED #1 staying green when off, animation flickering, and color bit corruption.
+- **Pairing Animation Pacing:** Changed `LED_STATUS_PAIRING` from a 1 s linear ramp to a smooth **2000 ms** quadratic gamma-curved blue breathe (`4..255`).
+- **Warm White & XY Color Accuracy:** Replaced sRGB warm-white targets with linear-PWM WS2812B anchors (`6500 K`, `4000 K`, `2700 K`, `2000 K`) and removed sRGB gamma encoding from `color_xy_to_rgb()` so `2700 K` renders true warm white and ZHA color wheel picks stay saturated.
+
 ## [0.1.0] - 2026-12-18
 
 Initial firmware, hardware specification, unit test suite, and containerized build workflow for Mickey Light on the Seeed Studio XIAO nRF52840.
