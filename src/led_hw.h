@@ -13,7 +13,7 @@ extern "C" {
 typedef void (*led_hw_get_params_fn)(struct led_render_params *out, void *user_data);
 
 /**
- * @brief Initialize WS2812B SPI3 LED strip hardware and periodic render timer.
+ * @brief Initialize WS2812B I2S0 LED strip hardware and periodic render timer.
  *
  * @param get_params Callback returning the current render parameters.
  * @param user_data  Opaque pointer passed to get_params.

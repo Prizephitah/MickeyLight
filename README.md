@@ -49,7 +49,7 @@ Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** clus
 ## Firmware & Toolchain
 - **SDK:** Nordic **nRF Connect SDK** (Zephyr RTOS + ZBOSS Zigbee R23 add-on), containerized via [Dockerfile](docker/Dockerfile) and [docker-compose.yml](docker-compose.yml).
 - **Bootloader:** Preserves the factory Seeed Studio XIAO UF2 bootloader (`0x00000–0x27000` reserved + `0xf4000–0x100000` UF2 bootloader, configured in [boards/xiao_ble_nrf52840.overlay](boards/xiao_ble_nrf52840.overlay) alongside NVS and ZBOSS NVRAM partitions).
-- **LED Driver:** Uses Zephyr's DMA-backed `worldsemi,ws2812-spi` driver on `SPI3` (`D4` / `P0.04`) rather than CPU bit-banging so 802.15.4 / Zigbee radio timing is never disrupted.
+- **LED Driver:** Uses Zephyr's DMA-backed `worldsemi,ws2812-i2s` driver on `I2S0` (`D4` / `P0.04`, with default `i2c1` disabled) rather than CPU bit-banging so 802.15.4 / Zigbee radio timing is never disrupted.
 
 ### Building & Testing
 Using `make` (recommended on Linux/WSL):

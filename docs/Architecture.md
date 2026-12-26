@@ -19,7 +19,7 @@ flowchart LR
     end
 
     subgraph Glue["Hardware & ZBOSS Layer (Compiled for xiao_ble/nrf52840)"]
-        LHW["led_hw.c/.h<br/>30 FPS workqueue + SPI3 ws2812-spi"]
+        LHW["led_hw.c/.h<br/>30 FPS workqueue + I2S0 ws2812-i2s"]
         BHW["button_hw.c/.h<br/>GPIO D1 IRQ + 15 ms poll workqueue"]
         NVS["nvs_store.c/.h<br/>Zephyr settings / NVS debounced store"]
         ZBA["zigbee_app.c/.h<br/>ZBOSS Router + EP1..EP4"]
@@ -45,7 +45,7 @@ flowchart LR
   - Receives timestamps (`now_ms`), PRNG sources (`led_rng_fn`), and persistence/notification callbacks (`struct light_state_ops`) via explicit parameters or structs.
   - Compiles and runs directly on `native_sim` using Zephyr `Ztest` + `west twister`.
 - **Hardware & Radio Glue Layer (`src/led_hw.*`, `src/button_hw.*`, `src/nvs_store.*`, `src/zigbee_app.*`, `src/main.c`):**
-  - Thin adapters connecting Zephyr subsystems (`SPI3` LED strip, `GPIO`, `settings/NVS`, `ZBOSS`) to the pure modules.
+  - Thin adapters connecting Zephyr subsystems (`I2S0` LED strip, `GPIO`, `settings/NVS`, `ZBOSS`) to the pure modules.
   - Synchronizes shared `light_state_ctx` access across workqueues/callbacks with `state_lock` (`k_mutex` in [main.c](../src/main.c)).
 
 ---
@@ -56,8 +56,8 @@ flowchart LR
 | :--- | :--- |
 | [CMakeLists.txt](../CMakeLists.txt) | Application CMake build; injects `MICKEYLIGHT_VERSION_STR` / `MICKEYLIGHT_SW_VER_STR` and copies `build/zephyr/mickey_light.uf2` to `dist/mickey_light_<version>.uf2` via `copy_uf2_to_dist`. |
 | [Kconfig](../Kconfig) | Project configuration defaults (`MICKEYLIGHT_LED_COUNT=40`, `FPS=30`, `TWINKLE_INTERVAL_MS=250`, `RAINBOW_SPEED_DPS=30`). |
-| [prj.conf](../prj.conf) | Enables `CONFIG_KERNEL_BIN_NAME="mickey_light"`, SPI WS2812B driver, NVS settings, and ZBOSS Zigbee 3.0 Router. |
-| [boards/xiao_ble_nrf52840.overlay](../boards/xiao_ble_nrf52840.overlay) | Pin muxing (`D4` SPI3 MOSI, `D1` active-low pull-up button), `worldsemi,ws2812-spi` timing, and flash partitions. |
+| [prj.conf](../prj.conf) | Enables `CONFIG_KERNEL_BIN_NAME="mickey_light"`, I2S WS2812B driver, NVS settings, and ZBOSS Zigbee 3.0 Router. |
+| [boards/xiao_ble_nrf52840.overlay](../boards/xiao_ble_nrf52840.overlay) | Pin muxing (`D4` I2S0 SDOUT with `i2c1` disabled, `D1` active-low pull-up button), `worldsemi,ws2812-i2s` timing, and flash partitions. |
 | [include/zb_extended_color_light.h](../include/zb_extended_color_light.h) | ZBOSS HA Extended Color Light (`0x010D`) cluster list and endpoint descriptor macros. |
 | [src/](../src) | Firmware source modules (pure logic + hardware/Zigbee glue). |
 | [tests/](../tests) | `Ztest` unit test suites targeting `native_sim` via `west twister`. |
@@ -86,10 +86,10 @@ flowchart LR
 - **Versioning (`VERSION` / `dev-YYMMDDHHmmss`):** `make clean-build VERSION=0.1.0` injects SemVer into the UF2 filename, startup log, and ZCL Basic `sw_ver`. When `VERSION` is omitted, `Makefile` generates a compact local-time `dev-YYMMDDHHmmss` tag (16 chars exact, fitting ZBOSS's `sw_ver[17]` buffer) and `clean-build` preserves prior files in `dist/` (overwriting only exact filename matches).
 
 ### 3.3 Hardware Pinning & DMA LED Driving
-- **Decision:** Drive WS2812B LEDs via `&spi3` (`worldsemi,ws2812-spi` at `4 MHz`, `spi-one-frame = 0x70`, `spi-zero-frame = 0x40`) on **`D4` (`P0.04`)**, and wire the button active-low with `internal_pullup` on **`D1` (`P0.03`)**.
+- **Decision:** Drive WS2812B LEDs via `&i2s0` (`worldsemi,ws2812-i2s`, `3.2 MHz` / `800 kHz` exact `1.25 µs` bit period, `reset-delay = 500 µs`) with `I2S_SDOUT` on **`D4` (`P0.04`)** (disabling default `&i2c1`, which otherwise claims `P0.04`/`P0.05` on `xiao_ble`), and wire the button active-low with `internal_pullup` on **`D1` (`P0.03`)**.
 - **Why:**
   - `D0` (`P0.02`) is marked *"Standard drive, low frequency I/O only"* in the nRF52840 specification due to 2.4 GHz RF proximity; moving `LED_DATA` to `D4` (`P0.04`) protects Zigbee router RF sensitivity.
-  - `SPI3` is the only nRF52840 SPI master that supports MOSI-only operation without wasting dummy `SCK`/`MISO` pins, and EasyDMA shifting never disables interrupts (preserving strict 802.15.4 timing).
+  - `I2S0` EasyDMA produces exact `800 kHz` (`312.5 ns` zero / `937.5 ns` one) timing with automatic DMA pre-data and post-data zero padding (eliminating first-LED glitches and animation flickering seen on `SPI3`), never disables interrupts (preserving strict 802.15.4 timing), and routes dummy `I2S_SCK_M`/`I2S_LRCK_M` to unconnected internal XIAO pads (`P1.05`, `P1.06`).
   - Active-low switching to `GND` avoids routing `3V3` out to a mechanical switch.
 
 ### 3.4 Integer Color Math & Effect Rendering

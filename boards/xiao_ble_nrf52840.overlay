@@ -18,38 +18,37 @@
 };
 
 &pinctrl {
-	spi3_default: spi3_default {
+	i2s0_default: i2s0_default {
 		group1 {
-			/* D4 = P0.04 (MOSI-only supported on nRF52840 SPI3) */
-			psels = <NRF_PSEL(SPIM_MOSI, 0, 4)>;
-		};
-	};
-
-	spi3_sleep: spi3_sleep {
-		group1 {
-			psels = <NRF_PSEL(SPIM_MOSI, 0, 4)>;
-			low-power-enable;
+			/*
+			 * D4 = P0.04 (LED_DATA via I2S0 SDOUT EasyDMA).
+			 * SCK/LRCK routed to unconnected internal XIAO pads (P1.05, P1.06).
+			 */
+			psels = <NRF_PSEL(I2S_SDOUT, 0, 4)>,
+				<NRF_PSEL(I2S_SCK_M, 1, 5)>,
+				<NRF_PSEL(I2S_LRCK_M, 1, 6)>;
 		};
 	};
 };
 
-&spi3 {
-	compatible = "nordic,nrf-spim";
+/* xiao_ble enables i2c1 on P0.04 (D4) / P0.05 (D5) by default; disable to free D4 */
+&i2c1 {
+	status = "disabled";
+};
+
+&i2s0 {
 	status = "okay";
-	pinctrl-0 = <&spi3_default>;
-	pinctrl-1 = <&spi3_sleep>;
-	pinctrl-names = "default", "sleep";
+	pinctrl-0 = <&i2s0_default>;
+	pinctrl-names = "default";
 
 	led_strip: ws2812@0 {
-		compatible = "worldsemi,ws2812-spi";
+		compatible = "worldsemi,ws2812-i2s";
 		reg = <0>;
-		spi-max-frequency = <4000000>;
 		chain-length = <40>;
-		spi-one-frame = <0x70>;
-		spi-zero-frame = <0x40>;
 		color-mapping = <LED_COLOR_ID_GREEN
 				 LED_COLOR_ID_RED
 				 LED_COLOR_ID_BLUE>;
+		reset-delay = <500>;
 	};
 };
 
