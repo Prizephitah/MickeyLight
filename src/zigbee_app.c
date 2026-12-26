@@ -35,8 +35,8 @@ LOG_MODULE_REGISTER(zigbee_app, LOG_LEVEL_INF);
 #define BASIC_APP_VERSION   1
 #define BASIC_STACK_VERSION 10
 #define BASIC_HW_VERSION    1
-#define BASIC_MANUF_NAME    "MickeyLight"
-#define BASIC_MODEL_ID      "MickeyLight_v1"
+#define BASIC_MANUF_NAME    "Prizephitah"
+#define BASIC_MODEL_ID      "Mickey Light"
 #define BASIC_DATE_CODE     "20261217"
 #define BASIC_LOCATION_DESC "Living Room"
 
