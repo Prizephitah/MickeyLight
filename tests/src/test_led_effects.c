@@ -31,8 +31,8 @@ static struct led_effects_ctx make_ctx(uint16_t count)
 	mock_rng_counter = 12345U;
 	struct led_effects_config cfg = {
 		.led_count = count,
-		.twinkle_interval_ms = 250U,
-		.rainbow_speed_dps = 30U,
+		.twinkle_interval_ms = 2000U,
+		.rainbow_speed_dps = 120U,
 		.rng_fn = mock_rng,
 		.rng_user_data = NULL,
 	};
@@ -69,12 +69,15 @@ ZTEST(led_effects_suite, test_solid_on_off_and_scaling)
 	}
 }
 
-ZTEST(led_effects_suite, test_twinkle_fixed_brightness_and_250ms_cadence)
+ZTEST(led_effects_suite, test_twinkle_breathing_wave_and_2s_cadence)
 {
 	struct led_effects_ctx ctx = make_ctx(40U);
 	struct rgb8 frame0[40] = {0};
 	struct rgb8 frame1[40] = {0};
-	struct rgb8 frame2[40] = {0};
+	struct rgb8 frame_start[40] = {0};
+	struct rgb8 frame_mid[40] = {0};
+	struct rgb8 frame_trough[40] = {0};
+	struct rgb8 frame_done[40] = {0};
 
 	struct led_render_params params = {
 		.on = true,
@@ -83,32 +86,61 @@ ZTEST(led_effects_suite, test_twinkle_fixed_brightness_and_250ms_cadence)
 		.status = LED_STATUS_NONE,
 	};
 
-	/* Initial render seeds all 40 pixels; max channel must match level=127 (~128) */
+	/* Initial render seeds all 40 pixels; resting brightness matches level=127 (~128) */
 	led_effects_render(&ctx, &params, 0U, frame0, 40U);
 	for (size_t i = 0U; i < 40U; i++) {
-		zassert_within(max_channel(&frame0[i]), 128U, 1U, "Brightness must stay fixed");
+		zassert_within(max_channel(&frame0[i]), 128U, 1U, "Resting brightness must match level");
 	}
 
-	/* Before 250 ms (e.g. 231 ms), no pixel should change */
-	led_effects_render(&ctx, &params, 231U, frame1, 40U);
-	zassert_mem_equal(frame0, frame1, sizeof(frame0), "No change before 250 ms");
+	/* Before 2000 ms (e.g. 1900 ms), no pixel should change */
+	led_effects_render(&ctx, &params, 1900U, frame1, 40U);
+	zassert_mem_equal(frame0, frame1, sizeof(frame0), "No twinkle wave before 2000 ms");
 
-	/* At 250 ms, at most 1 random pixel changes color, still at fixed brightness */
-	led_effects_render(&ctx, &params, 250U, frame2, 40U);
-	int changed = 0;
+	/* At 2000 ms, a wave of 1-3 pixels starts breathing without an abrupt snap */
+	led_effects_render(&ctx, &params, 2000U, frame_start, 40U);
+	int breathing_count = 0;
 	for (size_t i = 0U; i < 40U; i++) {
-		zassert_within(max_channel(&frame2[i]), 128U, 1U, "Brightness must stay fixed");
-		if (memcmp(&frame1[i], &frame2[i], sizeof(struct rgb8)) != 0) {
-			changed++;
+		if (ctx.twinkle_breathing[i]) {
+			breathing_count++;
 		}
 	}
-	zassert_true(changed <= 1, "Expected at most 1 pixel updated per 250 ms step");
+	zassert_true(breathing_count >= 1 && breathing_count <= 3,
+		     "Expected 1-3 pixels breathing per 2000 ms wave");
+	zassert_mem_equal(frame0, frame_start, sizeof(frame0),
+			  "Breath must start smoothly from current color without snapping");
+
+	/* Halfway down (2400 ms = +400 ms), breathing pixels dim smoothly while others stay steady */
+	led_effects_render(&ctx, &params, 2400U, frame_mid, 40U);
+	for (size_t i = 0U; i < 40U; i++) {
+		if (ctx.twinkle_breathing[i]) {
+			zassert_true(max_channel(&frame_mid[i]) > 0U && max_channel(&frame_mid[i]) < 120U,
+				     "Breathing pixel should dim smoothly mid-fade");
+		} else {
+			zassert_within(max_channel(&frame_mid[i]), 128U, 1U);
+		}
+	}
+
+	/* At trough (2800 ms = +800 ms), breathing pixels reach 0 before switching hue */
+	led_effects_render(&ctx, &params, 2800U, frame_trough, 40U);
+	for (size_t i = 0U; i < 40U; i++) {
+		if (ctx.twinkle_breathing[i]) {
+			zassert_equal(max_channel(&frame_trough[i]), 0U,
+				      "Breathing pixel should reach 0 at trough");
+		}
+	}
+
+	/* At completion (3600 ms = +1600 ms), breathing finishes back at global brightness */
+	led_effects_render(&ctx, &params, 3600U, frame_done, 40U);
+	for (size_t i = 0U; i < 40U; i++) {
+		zassert_false(ctx.twinkle_breathing[i], "Breath should complete after 1600 ms");
+		zassert_within(max_channel(&frame_done[i]), 128U, 1U);
+	}
 
 	/* Changing global brightness scales all pixels uniformly */
 	params.level = 254U;
-	led_effects_render(&ctx, &params, 260U, frame2, 40U);
+	led_effects_render(&ctx, &params, 3650U, frame_done, 40U);
 	for (size_t i = 0U; i < 40U; i++) {
-		zassert_equal(max_channel(&frame2[i]), 255U);
+		zassert_equal(max_channel(&frame_done[i]), 255U);
 	}
 }
 
@@ -134,14 +166,14 @@ ZTEST(led_effects_suite, test_rainbow_chase_spread_and_speed)
 	zassert_equal(buf[20].g, 255U);
 	zassert_equal(buf[20].b, 255U);
 
-	/* t = 4000 ms at 30 deg/s -> +120 deg -> pixel 0 is Green */
-	led_effects_render(&ctx, &params, 4000U, buf, 40U);
+	/* t = 1000 ms at 120 deg/s -> +120 deg -> pixel 0 is Green */
+	led_effects_render(&ctx, &params, 1000U, buf, 40U);
 	zassert_equal(buf[0].r, 0U);
 	zassert_equal(buf[0].g, 255U);
 	zassert_equal(buf[0].b, 0U);
 
-	/* t = 12000 ms -> +360 deg wraps back to Red */
-	led_effects_render(&ctx, &params, 12000U, buf, 40U);
+	/* t = 3000 ms -> +360 deg wraps back to Red */
+	led_effects_render(&ctx, &params, 3000U, buf, 40U);
 	zassert_equal(buf[0].r, 255U);
 	zassert_equal(buf[0].g, 0U);
 	zassert_equal(buf[0].b, 0U);

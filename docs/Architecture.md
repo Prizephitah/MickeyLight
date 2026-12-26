@@ -55,7 +55,7 @@ flowchart LR
 | Path | Purpose |
 | :--- | :--- |
 | [CMakeLists.txt](../CMakeLists.txt) | Application CMake build; injects `MICKEYLIGHT_VERSION_STR` / `MICKEYLIGHT_SW_VER_STR` and copies `build/zephyr/mickey_light.uf2` to `dist/mickey_light_<version>.uf2` via `copy_uf2_to_dist`. |
-| [Kconfig](../Kconfig) | Project configuration defaults (`MICKEYLIGHT_LED_COUNT=40`, `FPS=30`, `TWINKLE_INTERVAL_MS=250`, `RAINBOW_SPEED_DPS=30`). |
+| [Kconfig](../Kconfig) | Project configuration defaults (`MICKEYLIGHT_LED_COUNT=40`, `FPS=30`, `TWINKLE_INTERVAL_MS=2000`, `RAINBOW_SPEED_DPS=120`). |
 | [prj.conf](../prj.conf) | Enables `CONFIG_KERNEL_BIN_NAME="mickey_light"`, I2S WS2812B driver, NVS settings, and ZBOSS Zigbee 3.0 Router. |
 | [boards/xiao_ble_nrf52840.overlay](../boards/xiao_ble_nrf52840.overlay) | Pin muxing (`D4` I2S0 SDOUT with `i2c1` disabled, `D1` active-low pull-up button), `worldsemi,ws2812-i2s` timing, and flash partitions. |
 | [include/zb_extended_color_light.h](../include/zb_extended_color_light.h) | ZBOSS HA Extended Color Light (`0x010D`) cluster list and endpoint descriptor macros. |
@@ -96,8 +96,8 @@ flowchart LR
 - **Decision:** All color conversions in [color_math.c](../src/color_math.c) use integer / 64-bit fixed-point arithmetic outputting linear-PWM RGB directly for WS2812B LEDs (no `<math.h>`/`libm`).
 - **Why:** Produces bit-identical results across `x86_64` (`native_sim`) and ARM Cortex-M4F with minimal code size and zero floating-point library dependencies.
 - **Effects & Overlays ([led_effects.c](../src/led_effects.c)):**
-  - **Slow Twinkle:** Stores per-pixel hues and updates 1 random pixel every `250 ms` (`30 FPS` loop), randomizing position and hue at `100%` saturation while locking brightness to Endpoint 1's global `Level Control`.
-  - **Rainbow Chase:** `360° / N` spread advancing at `30°/s` scaled by global brightness.
+  - **Slow Twinkle:** Stores per-pixel hues and starts a smooth `1600 ms` breathing transition (fade down → swap hue → fade up) on **1–3 random pixels every `2000 ms`** (`30 FPS` loop), randomizing position and hue at `100%` saturation scaled by Endpoint 1's global `Level Control`.
+  - **Rainbow Chase:** `360° / N` spread advancing at `120°/s` (`3 s` cycle) scaled by global brightness.
   - **Status Overlays:** Pairing (blue breathe), Factory Reset (red blink), and Identify (white blink) override output temporarily without mutating `light_state`.
 
 ### 3.5 Persistence, Debouncing & Thread Safety

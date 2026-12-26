@@ -33,13 +33,13 @@ Implements an `On/Off (0x0006)` **client** cluster that sends a `Toggle` command
 
 #### Endpoint 3 - Slow Twinkle Effect (`On/Off Output`, `0x0002`)
 Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** cluster (no custom ZHA quirks required).
-- **Behavior:** Randomizes **LED position** and **color** (random hue at `100%` saturation) while keeping **brightness fixed** to Endpoint 1's global `Level Control` brightness.
-- **Sane defaults:** `30 FPS` render loop (`33 ms`), seeded with random colors on start, updating **1 random pixel every `250 ms`** (`4 pixels/s`).
+- **Behavior:** Randomizes **LED position** and **color** (random hue at `100%` saturation) with resting brightness scaled to Endpoint 1's global `Level Control` brightness; each twinkling LED smoothly breathes down to off, swaps hue, and breathes back up.
+- **Sane defaults:** `30 FPS` render loop (`33 ms`), seeded with random colors on start, triggering a **1–3 LED breathing wave every `2000 ms`** (`1600 ms` fade-down/fade-up breath duration).
 
 #### Endpoint 4 - Rainbow Chase Effect (`On/Off Output`, `0x0002`)
 Exposes a native `switch` entity in ZHA via an `On/Off (0x0006)` **server** cluster (no custom ZHA quirks required).
 - **Behavior:** Continuously shifts a full rainbow gradient across all pixels at `100%` saturation, scaled by Endpoint 1's global `Level Control` brightness.
-- **Sane defaults:** `30 FPS` render loop (`33 ms`), `360°` hue spread across the strip (`360° / N` pixels, e.g., `9°/pixel` at 40 LEDs), advancing at **`30°/s`** (`12 s` per full cycle).
+- **Sane defaults:** `30 FPS` render loop (`33 ms`), `360°` hue spread across the strip (`360° / N` pixels, e.g., `9°/pixel` at 40 LEDs), advancing at **`120°/s`** (`3 s` per full cycle).
 
 #### Effect & Light Interaction
 - Endpoint 1 acts as master power and global brightness for all modes; turning on Endpoint 3 or Endpoint 4 while Endpoint 1 is off also turns Endpoint 1 on.

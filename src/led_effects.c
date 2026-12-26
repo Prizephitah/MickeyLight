@@ -2,8 +2,12 @@
 
 #include <string.h>
 
-#define DEFAULT_TWINKLE_INTERVAL_MS 250U
-#define DEFAULT_RAINBOW_SPEED_DPS   30U
+#define DEFAULT_TWINKLE_INTERVAL_MS 2000U
+#define TWINKLE_BREATH_DURATION_MS  1600U
+#define TWINKLE_BREATH_HALF_MS      (TWINKLE_BREATH_DURATION_MS / 2U)
+#define TWINKLE_MIN_BATCH           1U
+#define TWINKLE_MAX_BATCH           3U
+#define DEFAULT_RAINBOW_SPEED_DPS   120U
 #define FULL_SAT_PCT                100U
 
 static uint32_t next_random(struct led_effects_ctx *ctx)
@@ -70,9 +74,42 @@ static void seed_twinkle(struct led_effects_ctx *ctx, size_t count, uint32_t now
 {
 	for (size_t i = 0U; i < count; i++) {
 		ctx->twinkle_hues[i] = (uint16_t)(next_random(ctx) % 360U);
+		ctx->twinkle_next_hues[i] = ctx->twinkle_hues[i];
+		ctx->twinkle_breath_start_ms[i] = 0U;
+		ctx->twinkle_breathing[i] = false;
 	}
 	ctx->twinkle_seeded = true;
 	ctx->last_twinkle_ms = now_ms;
+}
+
+static void start_twinkle_wave(struct led_effects_ctx *ctx, size_t count, uint32_t now_ms)
+{
+	size_t batch = TWINKLE_MIN_BATCH + (size_t)(next_random(ctx) % (TWINKLE_MAX_BATCH - TWINKLE_MIN_BATCH + 1U));
+	if (batch > count) {
+		batch = count;
+	}
+
+	for (size_t b = 0U; b < batch; b++) {
+		size_t start_idx = (size_t)(next_random(ctx) % count);
+		size_t chosen = count;
+
+		/* Prefer a pixel not currently mid-breath to avoid abrupt resets */
+		for (size_t probe = 0U; probe < count; probe++) {
+			size_t idx = (start_idx + probe) % count;
+			if (!ctx->twinkle_breathing[idx]) {
+				chosen = idx;
+				break;
+			}
+		}
+
+		if (chosen >= count) {
+			break;
+		}
+
+		ctx->twinkle_next_hues[chosen] = (uint16_t)(next_random(ctx) % 360U);
+		ctx->twinkle_breath_start_ms[chosen] = now_ms;
+		ctx->twinkle_breathing[chosen] = true;
+	}
 }
 
 static void render_twinkle(struct led_effects_ctx *ctx,
@@ -87,22 +124,42 @@ static void render_twinkle(struct led_effects_ctx *ctx,
 		uint32_t elapsed = now_ms - ctx->last_twinkle_ms;
 		uint32_t interval = ctx->cfg.twinkle_interval_ms;
 		if (elapsed >= interval) {
-			uint32_t steps = elapsed / interval;
-			/* Cap catch-up steps in case of long pauses */
-			if (steps > count) {
-				steps = count;
-			}
-			for (uint32_t s = 0U; s < steps; s++) {
-				size_t idx = (size_t)(next_random(ctx) % count);
-				ctx->twinkle_hues[idx] = (uint16_t)(next_random(ctx) % 360U);
-			}
+			start_twinkle_wave(ctx, count, now_ms);
 			ctx->last_twinkle_ms += (elapsed / interval) * interval;
 		}
 	}
 
-	/* Fixed global brightness: only LED position and hue are randomized */
+	/*
+	 * Resting pixels stay at Endpoint 1's global brightness.
+	 * Twinkling pixels smoothly breathe down to 0, switch hue at the trough,
+	 * and breathe back up to global brightness over TWINKLE_BREATH_DURATION_MS.
+	 */
 	for (size_t i = 0U; i < count; i++) {
-		color_hsv_deg_to_rgb(ctx->twinkle_hues[i], FULL_SAT_PCT, level, &out_pixels[i]);
+		uint16_t hue = ctx->twinkle_hues[i];
+		uint8_t px_level = level;
+
+		if (ctx->twinkle_breathing[i]) {
+			uint32_t breath_elapsed = now_ms - ctx->twinkle_breath_start_ms[i];
+			if (breath_elapsed >= TWINKLE_BREATH_DURATION_MS) {
+				ctx->twinkle_hues[i] = ctx->twinkle_next_hues[i];
+				ctx->twinkle_breathing[i] = false;
+				hue = ctx->twinkle_hues[i];
+			} else {
+				uint32_t dist;
+				if (breath_elapsed < TWINKLE_BREATH_HALF_MS) {
+					dist = TWINKLE_BREATH_HALF_MS - breath_elapsed;
+					hue = ctx->twinkle_hues[i];
+				} else {
+					dist = breath_elapsed - TWINKLE_BREATH_HALF_MS;
+					hue = ctx->twinkle_next_hues[i];
+				}
+				/* Quadratic gamma curve for smooth perceptual fade */
+				uint32_t half_sq = TWINKLE_BREATH_HALF_MS * TWINKLE_BREATH_HALF_MS;
+				px_level = (uint8_t)((dist * dist * (uint32_t)level + (half_sq / 2U)) / half_sq);
+			}
+		}
+
+		color_hsv_deg_to_rgb(hue, FULL_SAT_PCT, px_level, &out_pixels[i]);
 	}
 }
 

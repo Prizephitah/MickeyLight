@@ -17,16 +17,16 @@ config MICKEYLIGHT_FPS
       Target refresh rate for LED strip rendering and effects.
 
 config MICKEYLIGHT_TWINKLE_INTERVAL_MS
-    int "Slow Twinkle pixel update interval (ms)"
-    default 250
-    range 20 5000
+    int "Slow Twinkle wave interval (ms)"
+    default 2000
+    range 200 10000
     help
-      Interval in milliseconds between updating a random pixel color during Slow Twinkle.
+      Interval in milliseconds between starting a new 1-3 LED breathing twinkle wave.
 
 config MICKEYLIGHT_RAINBOW_SPEED_DPS
     int "Rainbow Chase speed (degrees per second)"
-    default 30
-    range 1 360
+    default 120
+    range 1 720
     help
       Hue advancement speed in degrees per second for Rainbow Chase.
 

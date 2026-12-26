@@ -44,6 +44,9 @@ struct led_effects_ctx {
 	uint32_t rainbow_start_ms;
 	uint32_t rng_state;
 	uint16_t twinkle_hues[LED_EFFECTS_MAX_LEDS];
+	uint16_t twinkle_next_hues[LED_EFFECTS_MAX_LEDS];
+	uint32_t twinkle_breath_start_ms[LED_EFFECTS_MAX_LEDS];
+	bool twinkle_breathing[LED_EFFECTS_MAX_LEDS];
 };
 
 struct led_render_params {
