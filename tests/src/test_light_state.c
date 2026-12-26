@@ -65,8 +65,8 @@ ZTEST(light_state_suite, test_factory_default_2700k_warm_white)
 	light_state_to_render_params(&ctx, &rp);
 	zassert_true(rp.on);
 	zassert_equal(rp.solid_color.r, 255U);
-	zassert_equal(rp.solid_color.g, 169U);
-	zassert_equal(rp.solid_color.b, 87U);
+	zassert_equal(rp.solid_color.g, 103U);
+	zassert_equal(rp.solid_color.b, 20U);
 }
 
 ZTEST(light_state_suite, test_power_loss_recovery_and_corrupt_guard)

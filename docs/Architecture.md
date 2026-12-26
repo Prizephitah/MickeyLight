@@ -93,7 +93,7 @@ flowchart LR
   - Active-low switching to `GND` avoids routing `3V3` out to a mechanical switch.
 
 ### 3.4 Integer Color Math & Effect Rendering
-- **Decision:** All color conversions in [color_math.c](../src/color_math.c) use integer / 64-bit fixed-point arithmetic with a piecewise sRGB gamma table (no `<math.h>`/`libm`).
+- **Decision:** All color conversions in [color_math.c](../src/color_math.c) use integer / 64-bit fixed-point arithmetic outputting linear-PWM RGB directly for WS2812B LEDs (no `<math.h>`/`libm`).
 - **Why:** Produces bit-identical results across `x86_64` (`native_sim`) and ARM Cortex-M4F with minimal code size and zero floating-point library dependencies.
 - **Effects & Overlays ([led_effects.c](../src/led_effects.c)):**
   - **Slow Twinkle:** Stores per-pixel hues and updates 1 random pixel every `250 ms` (`30 FPS` loop), randomizing position and hue at `100%` saturation while locking brightness to Endpoint 1's global `Level Control`.

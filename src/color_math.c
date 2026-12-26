@@ -4,48 +4,15 @@
 
 #define XY_FIXED_SCALE 10000LL
 
-/* Piecewise linear sRGB gamma curve: input 0..10000 -> output 0..255 */
-static uint8_t linear_to_srgb8(int64_t val)
+static uint8_t linear_ratio_to_u8(int64_t val, int64_t max_val)
 {
-	/* Breakpoints at 0..10000 linear mapped to exact sRGB 0..255 */
-	static const uint16_t in_pts[17] = {
-		0,    31,   100,  250,  500,  1000, 1500, 2000, 3000,
-		4000, 5000, 6000, 7000, 8000, 9000, 9500, 10000
-	};
-	static const uint8_t out_pts[17] = {
-		0,   10,  25,  47,  73,  108, 134, 156, 190,
-		219, 243, 255, 255, 255, 255, 255, 255
-	};
-	/* Wait: compute exact sRGB values:
-	 * 0.0031308 -> 0.04045 * 255 = 10
-	 * 0.01 -> 25, 0.025 -> 44, 0.05 -> 64, 0.1 -> 89, 0.15 -> 108,
-	 * 0.2 -> 124, 0.3 -> 150, 0.4 -> 172, 0.5 -> 191, 0.6 -> 208,
-	 * 0.7 -> 223, 0.8 -> 236, 0.9 -> 248, 0.95 -> 250? wait 0.95^(1/2.4)=0.979*255=250, 1.0->255
-	 */
-	(void)out_pts;
-	static const uint8_t srgb_pts[17] = {
-		0,   10,  25,  44,  64,  89,  108, 124, 150,
-		172, 191, 208, 223, 236, 248, 251, 255
-	};
-
-	if (val <= 0) {
+	if (val <= 0 || max_val <= 0) {
 		return 0U;
 	}
-	if (val >= XY_FIXED_SCALE) {
+	if (val >= max_val) {
 		return 255U;
 	}
-
-	for (size_t i = 0; i < 16U; i++) {
-		if (val <= in_pts[i + 1U]) {
-			int64_t x0 = in_pts[i];
-			int64_t x1 = in_pts[i + 1U];
-			int64_t y0 = srgb_pts[i];
-			int64_t y1 = srgb_pts[i + 1U];
-			return (uint8_t)(y0 + ((val - x0) * (y1 - y0) + (x1 - x0) / 2) / (x1 - x0));
-		}
-	}
-
-	return 255U;
+	return (uint8_t)((val * 255LL + max_val / 2LL) / max_val);
 }
 
 static void hsv_sector_to_rgb(uint32_t sector_pos, uint8_t sat_u8, uint8_t level, struct rgb8 *out)
@@ -164,36 +131,42 @@ void color_hs_to_rgb(uint8_t zcl_hue, uint8_t zcl_sat, uint8_t level, struct rgb
 
 void color_mireds_to_rgb(uint16_t mireds, uint8_t level, struct rgb8 *out)
 {
+	/*
+	 * Linear PWM white-balance anchors for WS2812B LEDs (gamma-decoded from sRGB):
+	 *   154 mireds (6500 K) -> (255, 255, 255)
+	 *   250 mireds (4000 K) -> (255, 164,  95)
+	 *   370 mireds (2700 K) -> (255, 103,  20)
+	 *   500 mireds (2000 K) -> (255,  65,   2)
+	 */
+	static const uint16_t mired_pts[4] = {154U, 250U, 370U, 500U};
+	static const uint8_t g_pts[4] = {255U, 164U, 103U, 65U};
+	static const uint8_t b_pts[4] = {255U, 95U, 20U, 2U};
+
 	if (out == NULL) {
 		return;
 	}
 
-	/* Clamp to [154 (6500 K), 500 (2000 K)] */
-	if (mireds < COLOR_MIREDS_COOL) {
-		mireds = COLOR_MIREDS_COOL;
-	} else if (mireds > 500U) {
-		mireds = 500U;
+	if (mireds <= mired_pts[0]) {
+		struct rgb8 base = {255U, g_pts[0], b_pts[0]};
+		color_scale_rgb(&base, level, out);
+		return;
+	}
+	if (mireds >= mired_pts[3]) {
+		struct rgb8 base = {255U, g_pts[3], b_pts[3]};
+		color_scale_rgb(&base, level, out);
+		return;
 	}
 
 	struct rgb8 base = {255U, 255U, 255U};
 
-	if (mireds <= COLOR_MIREDS_WARM) {
-		/*
-		 * Linear interpolation from 6500 K (154 mireds -> 255,255,255)
-		 * to 2700 K (370 mireds -> 255,169,87).
-		 */
-		uint32_t span = COLOR_MIREDS_WARM - COLOR_MIREDS_COOL;
-		uint32_t pos = mireds - COLOR_MIREDS_COOL;
-		base.r = 255U;
-		base.g = (uint8_t)(255U - ((255U - 169U) * pos + span / 2U) / span);
-		base.b = (uint8_t)(255U - ((255U - 87U) * pos + span / 2U) / span);
-	} else {
-		/* Warmer than 2700 K (370..500 mireds -> down to 255,137,18) */
-		uint32_t span = 500U - COLOR_MIREDS_WARM;
-		uint32_t pos = mireds - COLOR_MIREDS_WARM;
-		base.r = 255U;
-		base.g = (uint8_t)(169U - ((169U - 137U) * pos + span / 2U) / span);
-		base.b = (uint8_t)(87U - ((87U - 18U) * pos + span / 2U) / span);
+	for (size_t i = 0U; i < 3U; i++) {
+		if (mireds <= mired_pts[i + 1U]) {
+			uint32_t span = (uint32_t)(mired_pts[i + 1U] - mired_pts[i]);
+			uint32_t pos = (uint32_t)(mireds - mired_pts[i]);
+			base.g = (uint8_t)(g_pts[i] - (((uint32_t)(g_pts[i] - g_pts[i + 1U]) * pos + span / 2U) / span));
+			base.b = (uint8_t)(b_pts[i] - (((uint32_t)(b_pts[i] - b_pts[i + 1U]) * pos + span / 2U) / span));
+			break;
+		}
 	}
 
 	color_scale_rgb(&base, level, out);
@@ -254,10 +227,11 @@ void color_xy_to_rgb(uint16_t zcl_x, uint16_t zcl_y, uint8_t level, struct rgb8 
 		return;
 	}
 
+	/* Output linear RGB directly for linear-PWM WS2812B LEDs */
 	struct rgb8 base = {
-		.r = linear_to_srgb8((r_lin * XY_FIXED_SCALE) / max_c),
-		.g = linear_to_srgb8((g_lin * XY_FIXED_SCALE) / max_c),
-		.b = linear_to_srgb8((b_lin * XY_FIXED_SCALE) / max_c),
+		.r = linear_ratio_to_u8(r_lin, max_c),
+		.g = linear_ratio_to_u8(g_lin, max_c),
+		.b = linear_ratio_to_u8(b_lin, max_c),
 	};
 
 	color_scale_rgb(&base, level, out);

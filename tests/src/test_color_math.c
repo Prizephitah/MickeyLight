@@ -31,16 +31,29 @@ ZTEST(color_math_suite, test_scale_rgb_boundaries)
 
 ZTEST(color_math_suite, test_mireds_warm_and_cool_white)
 {
+	struct rgb8 candle = {0};
 	struct rgb8 warm = {0};
+	struct rgb8 neutral = {0};
 	struct rgb8 cool = {0};
 	struct rgb8 off = {0};
 
-	/* 2700 K = 370 mireds -> warm white (R > G > B) */
+	/* 2000 K = 500 mireds -> deep linear amber */
+	color_mireds_to_rgb(500U, 254U, &candle);
+	zassert_equal(candle.r, 255U);
+	zassert_equal(candle.g, 65U);
+	zassert_equal(candle.b, 2U);
+
+	/* 2700 K = 370 mireds -> linear warm white (R > G > B) */
 	color_mireds_to_rgb(COLOR_MIREDS_WARM, 254U, &warm);
 	zassert_equal(warm.r, 255U);
-	zassert_true(warm.r > warm.g, "Expected R > G for 2700K");
-	zassert_true(warm.g > warm.b, "Expected G > B for 2700K");
-	zassert_true(warm.b > 0U, "Expected non-zero B for warm white");
+	zassert_equal(warm.g, 103U);
+	zassert_equal(warm.b, 20U);
+
+	/* 4000 K = 250 mireds -> linear neutral white */
+	color_mireds_to_rgb(250U, 254U, &neutral);
+	zassert_equal(neutral.r, 255U);
+	zassert_equal(neutral.g, 164U);
+	zassert_equal(neutral.b, 95U);
 
 	/* 6500 K = 154 mireds -> cool white */
 	color_mireds_to_rgb(COLOR_MIREDS_COOL, 254U, &cool);
@@ -134,6 +147,12 @@ ZTEST(color_math_suite, test_zcl_xy_primaries_and_zero_guard)
 	zassert_within(c.r, 255U, 5U);
 	zassert_within(c.g, 255U, 5U);
 	zassert_within(c.b, 255U, 5U);
+
+	/* 2700 K warm white XY (~0.4599, 0.4106 -> 30140, 26909) matches linear warm white */
+	color_xy_to_rgb(30140U, 26909U, 254U, &c);
+	zassert_equal(c.r, 255U);
+	zassert_within(c.g, 105U, 15U);
+	zassert_within(c.b, 23U, 10U);
 
 	/* Zero y guard */
 	color_xy_to_rgb(20493U, 0U, 254U, &c);
